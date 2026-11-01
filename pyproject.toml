@@ -1,0 +1,21 @@
+[project]
+name = "garmin-dash"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "garmin-connect-personal-api-python",
+    "streamlit",
+    "pandas",
+    "fitdecode",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

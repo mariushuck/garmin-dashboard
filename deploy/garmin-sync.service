@@ -1,0 +1,15 @@
+[Unit]
+Description=Garmin Personal API sync
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=<benutzer>
+WorkingDirectory=/home/<benutzer>/garmin-dashboard
+EnvironmentFile=/home/<benutzer>/garmin-dashboard/.env
+ExecStart=/home/<benutzer>/garmin-dashboard/.venv/bin/python -m garmin_dash.sync
+Restart=always
+RestartSec=60
+
+[Install]
+WantedBy=multi-user.target

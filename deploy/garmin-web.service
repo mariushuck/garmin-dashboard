@@ -1,0 +1,15 @@
+[Unit]
+Description=Garmin dashboard (Streamlit)
+After=network-online.target
+
+[Service]
+User=<benutzer>
+WorkingDirectory=/home/<benutzer>/garmin-dashboard
+# key is needed to download FIT files on demand
+EnvironmentFile=/home/<benutzer>/garmin-dashboard/.env
+ExecStart=/home/<benutzer>/garmin-dashboard/.venv/bin/streamlit run app.py --server.address 0.0.0.0 --server.port 8501
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
