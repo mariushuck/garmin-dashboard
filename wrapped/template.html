@@ -85,6 +85,7 @@
   .foot { font-size: 3.4cqw; font-weight: 600; margin-top: auto; opacity: .75; }
 
   @media (prefers-reduced-motion: reduce) {
+    /* biome-ignore lint/complexity/noImportantStyles: must beat the inline animation-delay styles the slides set */
     *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; }
     .stage { transition: none; }
   }
