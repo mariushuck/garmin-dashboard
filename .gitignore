@@ -4,3 +4,4 @@ data/
 __pycache__/
 garmin_export/
 garmin_export_*.zip
+wrapped/garmin_wrapped.html
