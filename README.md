@@ -58,7 +58,18 @@ set -a; . ./.env; set +a
 uv run python -m garmin_dash.sync          # Sync-Schleife
 uv run streamlit run app.py                 # Dashboard
 uv run python scripts/probe.py              # alle Endpunkte einmal abrufen → data/samples/
+uv run python -m scripts.export             # Export ab 01.02.2025 → garmin_export_<datum>.zip
 ```
+
+## Garmin Wrapped
+Jahresrückblick im Stil von Spotify Wrapped: Story-Slides im Hochformat, weiter per Tippen oder Pfeiltaste.
+```bash
+uv run python -m wrapped.build              # liest data/garmin.db → wrapped/garmin_wrapped.html
+open wrapped/garmin_wrapped.html
+```
+Die HTML-Datei enthält alle Werte eingebettet und läuft offline (z. B. per AirDrop aufs Handy).
+Sie enthält Gesundheitsdaten und ist deshalb in `.gitignore`. Vorher synchronisieren, damit die Daten aktuell sind.
+Fehlen Daten (z. B. kein Fitness-Alter), entfällt die jeweilige Slide.
 
 ## Was die Personal API (nicht) liefert
 - Enthalten: Tageszusammenfassungen (Schritte, Stress, Ruhepuls, Intensitätsminuten, Kalorien, Etagen, SpO2, Atmung),
