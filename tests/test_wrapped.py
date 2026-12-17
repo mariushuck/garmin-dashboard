@@ -18,7 +18,8 @@ def activity(i, start, sport, minutes, km=0):
 def test_stats_from_small_db(tmp_path):
     con = store.connect(tmp_path / "t.db")
     store.put_daily(con, "daily", {"2026-03-01": day(1000), "2026-03-02": day(5000, stress=-1, rhr=50),
-                                   "2026-04-01": day(2000)})
+                                   "2026-04-01": day(2000),
+                                   "2025-12-31": day(99999, rhr=40)})  # previous year: must not count
     store.put_daily(con, "sleep", {"2026-03-02": {"sleepTimeSeconds": 8 * 3600, "deepSleepSeconds": 3600,
                                                   "sleepStartTimestampLocal": 1772409600000,  # 2026-03-02 00:00
                                                   "sleepEndTimestampLocal": 1772438400000}})
@@ -33,6 +34,7 @@ def test_stats_from_small_db(tmp_path):
     assert s["running"] == {"count": 1, "km": 5.0, "longest": 5.0, "longest_day": "1. März", "fastest_km": "5:30"}
     assert s["sleep"]["hours"] == 8 and s["sleep"]["bed"] == "0:00" and s["sleep"]["owl"]
     assert s["intensity"]["minutes"] == 60  # vigorous counts double
+    assert s["intensity"]["weeks"] == 0  # no full Monday–Sunday week in the data
     assert s["stress"]["avg"] == 30  # the -1 "no data" day is ignored
     assert s["heart"]["low"] == 50
     assert "fitness_age" not in s and s["month"]["name"] == "März"

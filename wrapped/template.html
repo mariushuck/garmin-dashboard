@@ -160,7 +160,7 @@ const SLIDES = [
   () => S.intensity && [C.rose, C.plum, `
     <p class="lead">Intensitätsminuten. Intensive zählen doppelt.</p>
     <div class="big">${n(S.intensity.minutes)}</div>
-    <p class="note">In <b>${S.intensity.weeks_hit} von ${S.intensity.weeks} Wochen</b> hast du dein Wochenziel geknackt.</p>
+    ${S.intensity.weeks ? `<p class="note">In <b>${S.intensity.weeks_hit} von ${S.intensity.weeks} vollen Wochen</b> hast du dein Wochenziel geknackt.</p>` : ""}
     <div class="grow"></div>
     <div class="pair">
       <div><div class="v">${n(S.intensity.kcal)}</div><div class="k">aktiv verbrannte Kalorien</div></div>
@@ -281,7 +281,7 @@ function countUp(el) {
 
 function loop(now) {
   if (!paused && idx < SLIDES.length - 1) {
-    elapsed += now - last;
+    elapsed += Math.min(now - last, 100);  // a hidden tab pauses frames; don't count that gap as viewing time
     if (elapsed >= DURATION) show(idx + 1);
   }
   fills[idx].style.width = idx === SLIDES.length - 1 ? "100%" : `${Math.min(100, 100 * elapsed / DURATION)}%`;

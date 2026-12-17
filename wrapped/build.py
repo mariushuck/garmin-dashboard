@@ -45,10 +45,6 @@ def frame(rows, **cols) -> pd.DataFrame:
     return df.astype({c: "float" for c in cols if c != "status"})
 
 
-def nonempty(*values):
-    return all(v is not None and not (isinstance(v, float) and pd.isna(v)) for v in values)
-
-
 def compute_stats(con) -> dict:
     daily = frame(store.load_daily(con, "daily"),
                   steps=("movement", "steps", "value"), meters=("movement", "steps", "distanceInMeters"),
@@ -70,7 +66,10 @@ def compute_stats(con) -> dict:
     if daily.empty:
         raise SystemExit("Keine Tageswerte in der Datenbank – erst synchronisieren.")
 
-    first, last = daily["date"].min(), daily["date"].max()
+    # one Wrapped per calendar year: the year of the newest day; older years would mix into totals and month bars
+    last = daily["date"].max()
+    daily, sleep, hrv = (df[df["date"].dt.year == last.year] for df in (daily, sleep, hrv))
+    first = daily["date"].min()
     acts = acts[(acts["date"] >= first) & (acts["date"] < last + pd.Timedelta(days=1))]
     s = {"first": de_date(first), "last": de_date(last), "year": int(last.year), "days": (last - first).days + 1}
 
@@ -103,7 +102,8 @@ def compute_stats(con) -> dict:
 
     if daily["mod"].notna().any():
         daily["im"] = daily["mod"].fillna(0) + 2 * daily["vig"].fillna(0)  # Garmin counts vigorous minutes double
-        weeks = daily.groupby(daily["date"].dt.to_period("W")).agg(im=("im", "sum"), goal=("im_goal", "max"))
+        weeks = daily.groupby(daily["date"].dt.to_period("W")).agg(im=("im", "sum"), goal=("im_goal", "max"), n=("im", "size"))
+        weeks = weeks[weeks["n"] == 7]  # a started first/current week can't reach a weekly goal fairly
         s["intensity"] = {"minutes": int(daily["im"].sum()), "weeks": len(weeks),
                           "weeks_hit": int((weeks["im"] >= weeks["goal"].fillna(150)).sum()),
                           "kcal": int(daily["kcal"].sum()), "pizzas": round(daily["kcal"].sum() / 800)}
@@ -152,8 +152,9 @@ def compute_stats(con) -> dict:
                       "train_h": round(train.max() / 60, 1) if not train.empty else None,
                       "bars": [{"m": MONTHS[k - 1][:3], "v": int(v)} for k, v in month.items()]}
 
-    if fitness and nonempty(fitness[-1].get("fitnessAge"), fitness[-1].get("chronologicalAge")):
-        s["fitness_age"] = {"fit": round(fitness[-1]["fitnessAge"], 1), "real": int(fitness[-1]["chronologicalAge"])}
+    fa = fitness[-1] if fitness else {}
+    if fa.get("fitnessAge") is not None and fa.get("chronologicalAge") is not None:
+        s["fitness_age"] = {"fit": round(fa["fitnessAge"], 1), "real": int(fa["chronologicalAge"])}
 
     s["persona"] = persona(s)
     return s
