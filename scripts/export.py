@@ -19,6 +19,7 @@ from pathlib import Path
 import fitdecode
 from garmin_personal_api import GarminPersonalApiClient, PersonalApiAuthenticator
 
+from garmin_dash import g
 from garmin_dash.sync import RANGE, call, windows
 
 START = date(2025, 2, 1)
@@ -26,12 +27,6 @@ OUT = Path("garmin_export")
 CACHE = OUT / ".cache"
 log = logging.getLogger("garmin_export")
 fetched = 0
-
-
-def g(d, *path):
-    for p in path:
-        d = d.get(p) if isinstance(d, dict) else None
-    return d
 
 
 def rnd(x, n=0):

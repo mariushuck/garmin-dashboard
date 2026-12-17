@@ -89,6 +89,14 @@ def sync_activities(con, client) -> None:
     store.set_meta(con, "backfill:activities", 1)
 
 
+def refetch_since(last_sync: str | None, today: date) -> date:
+    """Re-fetch since the last successful sync, min. 14 days: the watch may sync to Garmin days late, and the Pi
+    may have been off. 14 days fit into one window of every kind, so this costs no extra requests."""
+    if not last_sync:
+        return today
+    return min(today - timedelta(days=13), date.fromisoformat(last_sync[:10]) - timedelta(days=1))
+
+
 def run_cycle(con, client, today: date) -> None:
     def fetch(kind, lo, hi):
         return call(RANGE[kind][0], client, lo, hi)
@@ -96,9 +104,7 @@ def run_cycle(con, client, today: date) -> None:
     if not store.get_meta(con, "floor"):
         store.set_meta(con, "floor", find_floor(fetch, "daily", today, 180) or today)
     floor = date.fromisoformat(store.get_meta(con, "floor"))
-    # Re-fetch since the last successful sync (min. 3 days): Garmin fills in late data, and the Pi may have been off.
-    last = store.get_meta(con, "last_sync")
-    since = min(today - timedelta(days=2), date.fromisoformat(last[:10]) - timedelta(days=1)) if last else today
+    since = refetch_since(store.get_meta(con, "last_sync"), today)
 
     for kind, (_, max_days) in RANGE.items():
         backfill_kind(con, fetch, kind, floor, today, max_days)
@@ -109,7 +115,7 @@ def run_cycle(con, client, today: date) -> None:
     for kind, method in DAY.items():
         for n in range(DAY_HISTORY):
             day = (today - timedelta(days=n)).isoformat()
-            if n <= 1 or not store.has_daily(con, kind, day):
+            if n < 7 or not store.has_daily(con, kind, day):  # last week again: the watch may sync to Garmin days late
                 store.put_daily(con, kind, {day: call(getattr(client, method), day)})
 
     store.put_daily(con, "fitness_age", {today.isoformat(): call(client.get_fitness_age, today)})

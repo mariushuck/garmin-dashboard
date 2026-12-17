@@ -1,30 +1,20 @@
 """Garmin Wrapped: compute year-in-review stats from data/garmin.db and bake them into one offline HTML file.
 
-Run from the repo root: `uv run python -m wrapped.build` → wrapped/garmin_wrapped.html (gitignored: health data).
+Run from the repo root: `uv run python -m wrapped.build [jahr]` → wrapped/garmin_wrapped.html (gitignored: health data).
 """
 import json
+import sys
 from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
 
-from garmin_dash import store
+from garmin_dash import g, sport_name, store
 
 HERE = Path(__file__).parent
 OUT = HERE / "garmin_wrapped.html"
 MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
 WEEKDAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
-# same labels as app.py (not importable: it starts Streamlit on import)
-SPORTS = {"running": "Laufen", "trail_running": "Trailrun", "treadmill_running": "Laufband", "cycling": "Radfahren",
-          "indoor_cycling": "Indoor-Rad", "road_biking": "Rennrad", "mountain_biking": "MTB", "walking": "Gehen",
-          "hiking": "Wandern", "lap_swimming": "Schwimmen", "open_water_swimming": "Freiwasser", "strength_training": "Kraft",
-          "indoor_rowing": "Rudergerät", "paddelball": "Padel", "badminton": "Badminton", "yoga": "Yoga", "hiit": "HIIT"}
-
-
-def g(d, *path):
-    for p in path:
-        d = d.get(p) if isinstance(d, dict) else None
-    return d
 
 
 def de_date(day) -> str:
@@ -45,7 +35,7 @@ def frame(rows, **cols) -> pd.DataFrame:
     return df.astype({c: "float" for c in cols if c != "status"})
 
 
-def compute_stats(con) -> dict:
+def compute_stats(con, year: int | None = None) -> dict:
     daily = frame(store.load_daily(con, "daily"),
                   steps=("movement", "steps", "value"), meters=("movement", "steps", "distanceInMeters"),
                   climb=("movement", "floorsAscended", "distanceInMeters"), floors=("movement", "floorsAscended", "value"),
@@ -66,10 +56,12 @@ def compute_stats(con) -> dict:
     if daily.empty:
         raise SystemExit("Keine Tageswerte in der Datenbank – erst synchronisieren.")
 
-    # one Wrapped per calendar year: the year of the newest day; older years would mix into totals and month bars
-    last = daily["date"].max()
-    daily, sleep, hrv = (df[df["date"].dt.year == last.year] for df in (daily, sleep, hrv))
-    first = daily["date"].min()
+    # one Wrapped per calendar year (default: the year of the newest day); other years would mix into totals and month bars
+    year = year or daily["date"].max().year
+    daily, sleep, hrv = (df[df["date"].dt.year == year] for df in (daily, sleep, hrv))
+    if daily.empty:
+        raise SystemExit(f"Keine Tageswerte für {year}.")
+    first, last = daily["date"].min(), daily["date"].max()
     acts = acts[(acts["date"] >= first) & (acts["date"] < last + pd.Timedelta(days=1))]
     s = {"first": de_date(first), "last": de_date(last), "year": int(last.year), "days": (last - first).days + 1}
 
@@ -83,7 +75,7 @@ def compute_stats(con) -> dict:
                        "eiffel": round(daily["climb"].sum() / 330, 1)}  # Eiffel Tower: 330 m
 
     if not acts.empty:
-        acts["sport"] = acts["type"].map(lambda k: SPORTS.get(k, k.replace("_", " ").title()))
+        acts["sport"] = acts["type"].map(sport_name)
         top = acts.groupby("sport").agg(h=("min", "sum"), n=("min", "size")).sort_values("h", ascending=False)
         s["sports"] = {"count": len(acts), "hours": round(acts["min"].sum() / 60),
                        "top_type": acts.groupby("type")["min"].sum().idxmax(), "top": [
@@ -177,7 +169,7 @@ def render(stats: dict) -> str:
 
 
 def main():
-    stats = compute_stats(store.connect())
+    stats = compute_stats(store.connect(), int(sys.argv[1]) if len(sys.argv) > 1 else None)
     OUT.write_text(render(stats), encoding="utf-8")
     print(f"{OUT} ({datetime.now():%d.%m.%Y %H:%M}, {stats['first']} – {stats['last']})")
 

@@ -6,6 +6,7 @@ dependencies = [
     "garmin-connect-personal-api-python",
     "streamlit",
     "pandas",
+    "altair",
     "fitdecode",
 ]
 

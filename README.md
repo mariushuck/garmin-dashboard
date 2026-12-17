@@ -65,6 +65,7 @@ uv run python -m scripts.export             # Export ab 01.02.2025 → garmin_ex
 Jahresrückblick im Stil von Spotify Wrapped: Story-Slides im Hochformat, weiter per Tippen oder Pfeiltaste.
 ```bash
 uv run python -m wrapped.build              # liest data/garmin.db → wrapped/garmin_wrapped.html
+uv run python -m wrapped.build 2026         # für ein bestimmtes Jahr (z. B. im Januar das Vorjahr)
 open wrapped/garmin_wrapped.html
 ```
 Die HTML-Datei enthält alle Werte eingebettet und läuft offline (z. B. per AirDrop aufs Handy).

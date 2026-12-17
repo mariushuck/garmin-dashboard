@@ -9,7 +9,7 @@ import fitdecode
 import pandas as pd
 import streamlit as st
 
-from garmin_dash import store, sync
+from garmin_dash import g, sport_name, store, sync
 
 st.set_page_config(page_title="Garmin Dashboard", page_icon="❤️", layout="wide")
 TZ = os.environ.get("DASH_TZ", "Europe/Berlin")
@@ -29,24 +29,6 @@ DE = {"number": {"decimal": ",", "thousands": ".", "grouping": [3], "currency": 
 
 def show(c):
     st.altair_chart(c.configure(locale=DE), width="stretch")
-
-
-def g(d, *path, default=None):
-    for p in path:
-        if not isinstance(d, dict):
-            return default
-        d = d.get(p)
-    return default if d is None else d
-
-
-SPORTS = {"running": "Laufen", "trail_running": "Trailrun", "treadmill_running": "Laufband", "cycling": "Radfahren",
-          "indoor_cycling": "Indoor-Rad", "road_biking": "Rennrad", "mountain_biking": "MTB", "walking": "Gehen",
-          "hiking": "Wandern", "lap_swimming": "Schwimmen", "open_water_swimming": "Freiwasser", "strength_training": "Kraft",
-          "indoor_rowing": "Rudergerät", "paddelball": "Padel", "badminton": "Badminton", "yoga": "Yoga", "hiit": "HIIT"}
-
-
-def sport_name(key):
-    return SPORTS.get(key, key.replace("_", " ").title())
 
 
 # ---------- data ----------
@@ -135,7 +117,8 @@ def chart(df, x, cols, title, kind="line", height=240, y_title=None, stack=False
     if kind == "bar":  # timeUnit gives each bar a full day/week band instead of a hairline
         layer = alt.Chart(data, title=title).mark_bar(cornerRadiusTopLeft=2, cornerRadiusTopRight=2, width={"band": 0.8}).encode(
             x=alt.X(f"{unit}({x}):T", title=None, axis=axis), y=alt.Y("Wert:Q", title=y_title, stack="zero" if stack else None),
-            tooltip=[alt.Tooltip(f"{unit}({x}):T", title="Woche ab" if unit == "yearweek" else "Datum", format="%a %d.%m.%Y"), *enc["tooltip"][1:]],
+            # raw date, not the time unit: Vega-Lite weeks start on Sunday, ours on Monday
+            tooltip=[alt.Tooltip(f"{x}:T", title="Woche ab" if unit == "yearweek" else "Datum", format="%a %d.%m.%Y"), *enc["tooltip"][1:]],
             color=enc["color"])
     else:
         layer = alt.Chart(data, title=title).mark_line(strokeWidth=2, point=alt.OverlayMarkDef(size=40, opacity=0 if intraday else 0.9)).encode(
@@ -239,7 +222,7 @@ with tabs[0]:
     c = st.columns(4)
     kpi(c[0], "Body Battery", daily["BB aktuell"], help="Aktueller Stand; Verlauf = Stand am Tagesende", delta=False)
     kpi(c[1], "Schlaf-Score", sleep["Score"] if not sleep.empty else pd.Series(dtype=float))
-    if not hrv.empty:
+    if not hrv.empty and hrv["HRV Nacht"].notna().any():
         last = hrv.dropna(subset=["HRV Nacht"]).iloc[-1]
         status = {"BALANCED": "ausgeglichen", "UNBALANCED": "unausgeglichen", "LOW": "niedrig", "POOR": "schlecht"}.get(last["Status"], last["Status"] or "")
         kpi(c[2], f"HRV (ms) · {status}", hrv["HRV Nacht"])
@@ -247,8 +230,9 @@ with tabs[0]:
         kpi(c[2], "HRV (ms)", pd.Series(dtype=float))
     kpi(c[3], "Ruhepuls", daily["Ruhepuls"], unit=" bpm", inverse=True)
     c = st.columns(4)
-    kpi(c[0], "Stress Ø", daily["Stress Ø"], inverse=True)
-    kpi(c[1], "Schritte heute", daily["Schritte"], fmt="{:,.0f}", help="Bisheriger Tagesstand")
+    # no delta: today's value is only the state of the last sync (08:00), not a full day
+    kpi(c[0], "Stress Ø", daily["Stress Ø"], inverse=True, delta=False)
+    kpi(c[1], "Schritte heute", daily["Schritte"], fmt="{:,.0f}", help="Bisheriger Tagesstand", delta=False)
     week = daily[daily["date"] >= pd.Timestamp(date.today() - timedelta(days=date.today().weekday()))]
     im = (week["Moderat"].fillna(0) + 2 * week["Intensiv"].fillna(0)).sum()  # Garmin counts vigorous minutes double
     c[2].metric("Intensitätsminuten Woche", f"{im:.0f} / {daily['IM-Ziel'].dropna().iloc[-1] if daily['IM-Ziel'].notna().any() else 150:.0f}", border=True)
@@ -397,7 +381,7 @@ with tabs[5]:
 
 # Körper
 with tabs[6]:
-    if weight.empty:
+    if weight.empty or weight["Gewicht kg"].isna().all():
         st.caption("Keine Gewichtsdaten")
     else:
         lw = weight.dropna(subset=["Gewicht kg"]).iloc[-1]

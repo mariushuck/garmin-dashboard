@@ -102,3 +102,11 @@ def test_sync_due_catches_up_missed_8am():
     assert sync_due("2026-10-28T07:30:00", now)       # last sync before today's 08:00 -> missed
     assert not sync_due("2026-10-28T08:00:05", now)
     assert not sync_due("2026-10-27T09:00:00", datetime(2026, 10, 28, 7, 0))  # today's 08:00 not reached yet
+
+
+def test_refetch_since_covers_late_data_and_downtime():
+    from garmin_dash.sync import refetch_since
+    today = date(2026, 12, 17)
+    assert refetch_since(None, today) == today  # first run: the backfill covers everything
+    assert refetch_since("2026-12-16T08:00:01", today) == date(2026, 12, 4)  # at least 14 days
+    assert refetch_since("2026-11-27T08:00:01", today) == date(2026, 11, 26)  # Pi was off for 20 days

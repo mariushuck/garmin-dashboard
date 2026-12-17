@@ -42,3 +42,7 @@ def test_stats_from_small_db(tmp_path):
     html = render(s)
     assert "/*DATA*/" not in html
     assert json.dumps(s["persona"]["name"], ensure_ascii=False) in html
+
+    old = compute_stats(con, 2025)  # e.g. built in January for the year before
+    assert old["year"] == 2025 and old["days"] == 1 and old["steps"]["total"] == 99999
+    assert "sports" not in old  # activities of 2026 stay out
